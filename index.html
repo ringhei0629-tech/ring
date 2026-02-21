@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>财神爷揺一揺抽签</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background: #d4af37;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: "KaiTi", "STSong", serif;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* 背景财神图 */
+        #bg-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: url('your_image.jpg'); /* <-- 在这里放你的图片文件名 -->
+            background-size: cover;
+            background-position: center;
+            z-index: 1;
+            filter: brightness(0.85);
+            transition: transform 0.1s ease-out;
+        }
+
+        /* 遮罩层 */
+        #overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.2);
+            z-index: 2;
+        }
+
+        /* 签筒容器 */
+        #lot-container {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 10;
+            width: 120px;
+            height: 400px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+            border: 3px solid #8B0000;
+        }
+
+        /* 签文样式 (竖排) */
+        #lot-text {
+            writing-mode: vertical-rl;
+            text-orientation: mixed;
+            color: #8B0000;
+            font-size: 24px;
+            font-weight: bold;
+            letter-spacing: 8px;
+            text-shadow: 1px 1px 2px #000;
+            height: 100%;
+            padding: 20px 10px;
+            line-height: 1.8;
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        /* 摇晃动画 */
+        #bg-container.shake {
+            animation: vibrate 0.4s ease-in-out;
+        }
+
+        @keyframes vibrate {
+            0%, 100% { transform: translateY(0); }
+            20%, 60% { transform: translateY(-15px); }
+            40%, 80% { transform: translateY(15px); }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 背景 -->
+    <div id="bg-container"></div>
+    <div id="overlay"></div>
+    
+    <!-- 签筒 -->
+    <div id="lot-container">
+        <div id="lot-text">☯️<br>道<br>生<br>一<br>陰<br>陽<br>卍</div>
+    </div>
+
+    <script>
+        const bg = document.getElementById('bg-container');
+        const lotText = document.getElementById('lot-text');
+        let lastTime = 0;
+        let isAnimating = false;
+
+        // 音效 (一个清脆的铃铛声)
+        const audioSrc = 'https://assets.mixkit.co/sfx/preview/mixkit-arcade-bonus-alert-767.mp3';
+        const sound = new Audio(audioSrc);
+
+        // 50条祝福语库
+        const fortunes = [
+            // --- 通用大气 (10条) ---
+            "一帆风顺，二龙腾飞，三阳开泰，四季平安！",
+            "五福临门，六六大顺，七星高照，八方来财！",
+            "九九同心，十全十美，百事亨通，千事吉祥！",
+            "万事如意，大吉大利，步步高升，前程似锦！",
+            "身体健康，福寿安康，笑口常开，乐享天年！",
+            "阖家幸福，团团圆圆，岁岁平安，年年有余！",
+            "春风得意马蹄疾，事业宏图大展时！",
+            "瑞气盈门，喜气洋洋，吉星高照，鸿运当头！",
+            "家和万事兴，国泰千家安！",
+            "福如东海长流水，寿比南山不老松！",
+
+            // --- 财运亨通 (10条) ---
+            "恭喜发财，红包拿来！",
+            "财源广进，日进斗金！",
+            "八方来财，生意兴隆！",
+            "招财进宝，金银满屋！",
+            "财运亨通，步步高升！",
+            "偏财正财皆来到，钱包鼓鼓乐陶陶！",
+            "投资顺利，一本万利！",
+            "订单接到手软，钞票数到手酸！",
+            "富贵双全，金玉满堂！",
+            "钱包像气球一样膨胀，烦恼像烟雾一样消散！",
+
+            // --- 事业学业 (10条) ---
+            "金榜题名，独占鳌头！",
+            "学业有成，更上一层楼！",
+            "工作顺利，加薪升职！",
+            "马到成功，旗开得胜！",
+            "才思敏捷，下笔如有神！",
+            "职场得意，宏图大展！",
+            "所有的努力都有回响，所有的梦想都能成真！",
+            "灵感爆棚，创意无限！",
+            "稳稳上岸，未来可期！",
+            "乘风破浪会有时，直挂云帆济沧海！",
+
+            // --- 桃花与健康 (10条) ---
+            "桃花朵朵开，良缘速速来！",
+            "脱单成功，喜结连理！",
+            "颜值爆表，魅力无限！",
+            "吃嘛嘛香，身体倍棒！",
+            "越吃越瘦，越动越美！",
+            "睡个好觉，元气满满！",
+            "心情舒畅，百病不侵！",
+            "暴富暴美，快乐至上！",
+            "烦恼退散，好运连连！",
+            "每天都开开心心，没心没肺地快乐！",
+
+            // --- 幽默搞怪 (10条) ---
+            "摸鱼快乐，带薪拉屎！",
+            "不掉头发，不长胖！",
+            "体重减半，快乐翻倍！",
+            "甲方懂事，需求明确！",
+            "代码无 Bug，上线不加班！",
+            "老板大气，奶茶管够！",
+            "躺平也能赢，咸鱼大翻身！",
+            "钱包鼓鼓，不用吃土！",
+            "锦鲤附体，欧气满满！",
+            "新的一岁，继续做个快乐的崽！"
+        ];
+
+        // 页面加载
+        window.addEventListener('load', function() {
+            startListening();
+        });
+
+        function startListening() {
+            window.addEventListener('devicemotion', onShake, false);
+        }
+
+        function onShake(event) {
+            const curTime = new Date().getTime();
+            
+            if (curTime - lastTime > 2500 && !isAnimating) {
+                const acc = event.accelerationIncludingGravity;
+                const x = Math.abs(acc.x);
+                const y = Math.abs(acc.y);
+                const z = Math.abs(acc.z);
+
+                // 判断摇晃力度
+                if ((x > 15 || y > 15 || z > 15)) {
+                    lastTime = curTime;
+                    triggerShake();
+                }
+            }
+        }
+
+        function triggerShake() {
+            isAnimating = true;
+            
+            // 1. 添加震动动画类
+            bg.classList.add('shake');
+            
+            // 2. 播放音效
+            sound.currentTime = 0;
+            sound.play().catch(e => console.log("音效播放需用户交互"));
+
+            // 3. 随机显示结果 (从50条中选)
+            const randomText = fortunes[Math.floor(Math.random() * fortunes.length)];
+            lotText.innerText = randomText;
+
+            // 4. 动画结束后移除类
+            setTimeout(() => {
+                bg.classList.remove('shake');
+                isAnimating = false;
+            }, 600);
+        }
+    </script>
+
+</body>
+</html>
